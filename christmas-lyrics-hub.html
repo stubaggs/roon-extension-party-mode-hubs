@@ -1,0 +1,273 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Stubaggs and contributors, Paul Sorensen
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<!--
+  A simpler, lyrics-led take on christmas-hub.html: a light Filipino, Australian and
+  American Christmas touch (a parol, string lights, three greetings) around
+  Roon's own Now Playing display, lyrics and all, as the main feature. Up next
+  and Played sit beside it, small. No join code: show /PartyHub, or
+  qr-codes.html on a second screen, for latecomers.
+
+  Made for a 16:9 TV (sizes in vh/vw, so 1080p and 4K look the same).
+  Self-contained: nothing from anywhere but Party Mode and your Roon Core.
+
+  Open it with your addresses added:
+  christmas-lyrics-hub.html?hub=http://192.0.2.10:8338&roon=http://192.0.2.20:9330
+  or put them in HUB and ROON just below. Without a Roon address it shows the
+  cover and title in the display's place. It follows /embed/events (falling
+  back to fetching the files every 5 seconds) and redraws a list only when it
+  changes, so nothing flickers on a TV.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+  // ---------------------------------------------- Your addresses: fill in
+  // Your Party Mode address: where your Party Hub is, without /PartyHub.
+  // Left '', the page asks for it. ?hub= in this page's address always wins.
+  var HUB = ''; // such as 'http://192.0.2.10:8338'
+  // Your Roon Core's display address (Roon: Settings > Displays), without
+  // /display/. Left '', the cover shows instead. ?roon= always wins.
+  var ROON = ''; // such as 'http://192.0.2.20:9330'
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Lyrics Hub</title>
+<style>
+  :root { --gold: #f4c542; --red: #d7263d; --green: #7fe0c8; --cream: #fff8e7; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { font-family: "Avenir Next", "Segoe UI", system-ui,
+    /* Chinese, Japanese and Korean titles: whichever of these the screen has. */
+    "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR",
+    "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Malgun Gothic", sans-serif; color: var(--cream); overflow: hidden;
+    background: linear-gradient(160deg, #0b1d3a 0%, #102a4c 55%, #0d3b2e 100%); }
+  .lights { position: fixed; top: 0; left: 0; right: 0; height: 1.6vh; display: flex; justify-content: space-around; }
+  .bulb { width: .8vh; height: 1.2vh; border-radius: 50%; margin-top: .3vh; animation: twinkle 1.6s infinite alternate; }
+  /* The only animation on the page: the lights twinkle. */
+  @keyframes twinkle { from { opacity: .35; } to { opacity: 1; filter: drop-shadow(0 0 .6vh currentColor); } }
+  .page { position: absolute; top: 2.4vh; bottom: 2.4vh; left: 2.5vw; right: 2.5vw; display: flex; }
+  .main { display: flex; flex-direction: column; }
+  .credit { display: flex; justify-content: space-between; align-items: baseline; height: 5vh; }
+  .greet { font-size: 2.6vh; font-weight: 700; }
+  .greet span { margin-right: 1.2vw; }
+  .greet .ph { color: var(--gold); } .greet .au { color: #ff8fb8; } .greet .us { color: #ff6b7d; }
+  .who { font-size: 2.6vh; font-weight: 700; color: var(--gold); white-space: nowrap; margin-left: 2vw; }
+  /* Roon's display is 16:15; as large as the height allows. */
+  .stage { height: calc(100vh - 4.8vh - 5vh); width: calc((100vh - 4.8vh - 5vh) * 16 / 15); border-radius: 1.4vh; overflow: hidden; background: #000; position: relative; }
+  .stage iframe { border: 0; width: 100%; height: 100%; display: block; }
+  .cover { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh; background: #0b1d3a; }
+  .cover img { height: 55vh; width: 55vh; object-fit: cover; border-radius: 1.2vh; }
+  .cover h1 { font-size: 4vh; margin-top: 3vh; }
+  .cover p { font-size: 2.6vh; opacity: .8; margin-top: 1vh; }
+  .side { flex: 1; min-width: 0; margin-left: 2.5vw; display: flex; flex-direction: column; }
+  .party { display: flex; align-items: center; justify-content: flex-end; height: 5vh; font-size: 2vh; opacity: .75; }
+  .parol { height: 4.6vh; margin-left: 1vw; }
+  .cross { height: 4.4vh; width: 4.4vh; margin-left: 1.2vw; }
+  .label { font-size: 1.7vh; text-transform: uppercase; letter-spacing: .2em; margin: 1.6vh 0 1vh; }
+  .label.next { color: var(--green); margin-top: 0; } .label.played { color: var(--gold); }
+  .list { overflow: hidden; }
+  .row { display: flex; align-items: center; height: 7.4vh; }
+  .row img, .row .blank { width: 6vh; height: 6vh; border-radius: .6vh; object-fit: cover; flex: none; background: rgba(255,255,255,.08); }
+  .row .text { min-width: 0; flex: 1; margin-left: 1vw; }
+  .row .t { font-size: 2vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .a { font-size: 1.6vh; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .by { font-size: 1.6vh; color: var(--gold); margin-left: 1vw; white-space: nowrap; }
+  .empty { font-size: 1.9vh; opacity: .65; line-height: 1.4; }
+  #setup { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0b1d3a; }
+  #setup input { width: 40vw; padding: 1vh 1vw; margin: .6vh 0; font: inherit; font-size: 2vh; border-radius: 1vh; border: 0; }
+  #setup button { margin-top: 1vh; padding: 1vh 2vw; font: inherit; font-size: 2vh; border-radius: 1vh; border: 0; background: var(--gold); cursor: pointer; }
+  #state { position: fixed; right: 1vw; bottom: .4vh; font-size: 1.2vh; opacity: .4; }
+</style>
+</head>
+<body>
+<form id="setup" hidden>
+  <input id="hub" type="url" placeholder="Party Mode: http://192.0.2.10:8338" aria-label="Your Party Mode address" required>
+  <input id="roon" type="url" placeholder="Roon display (optional): http://192.0.2.20:9330" aria-label="Your Roon Core's display address">
+  <button>Show</button>
+</form>
+<div class="lights" id="lights"></div>
+<div class="page">
+  <div class="main">
+    <div class="credit">
+      <div class="greet"><span class="ph">Maligayang Pasko!</span><span class="au">Merry Christmas, mate!</span><span class="us">Happy Holidays!</span></div>
+      <div class="who" id="who"></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="cover" id="cover">
+        <img id="art" alt="">
+        <h1 id="title">Nothing playing yet</h1>
+        <p id="artist"></p>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="party"><span id="party"></span>
+      <!-- Southern Cross -->
+      <svg class="cross" viewBox="0 0 100 100" aria-label="Southern Cross">
+        <g fill="#fff">
+          <polygon points="50,6 53,15 62,15 55,21 58,30 50,24 42,30 45,21 38,15 47,15"/>
+          <polygon points="24,44 26,50 32,50 27,54 29,60 24,56 19,60 21,54 16,50 22,50"/>
+          <polygon points="76,38 78,44 84,44 79,48 81,54 76,50 71,54 73,48 68,44 74,44"/>
+          <polygon points="50,72 53,81 62,81 55,87 58,96 50,90 42,96 45,87 38,81 47,81"/>
+          <circle cx="64" cy="62" r="2.5"/>
+        </g>
+      </svg>
+      <svg class="parol" viewBox="0 0 100 130" aria-label="Parol">
+        <line x1="50" y1="0" x2="50" y2="14" stroke="#ccc" stroke-width="1.5"/>
+        <polygon points="50,14 60,42 90,42 66,60 75,90 50,72 25,90 34,60 10,42 40,42" fill="#d7263d" stroke="#f4c542" stroke-width="3"/>
+        <circle cx="50" cy="55" r="10" fill="#f4c542"/>
+        <path d="M38 88 Q36 110 30 125 M50 74 Q50 105 50 128 M62 88 Q64 110 70 125" stroke="#f4c542" stroke-width="2" fill="none"/>
+      </svg>
+    </div>
+    <div class="label next" id="up-label">Up next</div>
+    <div class="list" id="next"></div>
+    <div class="label played" id="played-label">Recently played</div>
+    <div class="list" id="played" style="flex: 1"></div>
+  </div>
+</div>
+<div id="state"></div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var hub = '', roon = '', source = null, poller = null, hostName = null;
+  function fill(el, kids) { el.textContent = ''; kids.forEach(function (k) { el.appendChild(k); }); }
+  function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function setText(id, v) { var e = $(id); if (e.textContent !== v) e.textContent = v; }
+  function cover(art, size) { return art ? hub + art + '?size=' + size : ''; }
+  function shortArtist(a) { return (a || '').split(' / ').slice(0, 2).join(' & '); }
+  function who(c) {
+    if (!c) return '';
+    if (c.kind === 'radio') return 'Roon Radio';
+    if (c.kind === 'host') return c.name || hostName || 'The host';
+    return c.name || 'A guest';
+  }
+
+  var colours = ['#d7263d', '#f4c542', '#1b998b', '#3fa7d6', '#ffffff'];
+  for (var i = 0; i < 40; i++) { var b = make('div', 'bulb'); b.style.background = b.style.color = colours[i % colours.length]; b.style.animationDelay = ((i % 7) * 0.23) + 's'; $('lights').appendChild(b); }
+
+  // Roon's display (lyrics and all) over the cover once it has loaded.
+  function showFrame() {
+    if (!roon) return;
+    var f = document.createElement('iframe');
+    f.title = 'Roon Display';
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    f.referrerPolicy = 'no-referrer';
+    f.style.visibility = 'hidden';
+    f.addEventListener('load', function () { f.style.visibility = ''; $('cover').hidden = true; });
+    f.src = roon + '/display/';
+    $('stage').appendChild(f);
+    f.style.position = 'absolute'; f.style.top = '0'; f.style.left = '0';
+  }
+
+  function showStatus(d) {
+    hostName = d.host_name;
+    setText('party', d.party_name ? d.party_name + (d.host_name ? ' \u00b7 ' + d.host_name : '') : '');
+  }
+
+  var lastArt = '';
+  function showNowPlaying(d) {
+    var t = d.track;
+    var w = t ? who(t.credit) : '';
+    setText('who', w ? (t.credit.kind === 'radio' ? 'Picked by Roon Radio' : '\uD83C\uDF81 Asked by ' + w) : '');
+    setText('title', t ? t.title || '' : 'Nothing playing yet');
+    setText('artist', t ? t.artist || '' : '');
+    var src = t ? cover(t.art, 800) : '';
+    if (src !== lastArt) { lastArt = src; if (src) $('art').src = src; else $('art').removeAttribute('src'); }
+  }
+
+  function row(t, right) {
+    var r = make('div', 'row');
+    var img = make(t.art ? 'img' : 'div', t.art ? null : 'blank');
+    if (t.art) { img.src = cover(t.art, 120); img.alt = ''; }
+    var text = make('div', 'text');
+    text.appendChild(make('div', 't', t.title || ''));
+    text.appendChild(make('div', 'a', shortArtist(t.artist)));
+    r.appendChild(img); r.appendChild(text);
+    if (right) r.appendChild(make('div', 'by', right));
+    return r;
+  }
+
+  var EMPTY = { add: 'Add a track from Party Mode on your phone.', radio: 'Roon Radio picks what plays next.',
+    add_radio: 'Add a track from Party Mode on your phone, or leave it to Roon Radio.', none: 'Nothing lined up.' };
+  var lastUp = null;
+  function showUpNext(d) {
+    var up = d.tracks || [];
+    var sig = JSON.stringify(up.slice(0, 3).map(function (u) { return [u.title, u.art, who(u.credit)]; })) + up.length + d.empty;
+    if (sig === lastUp) return;
+    lastUp = sig;
+    setText('up-label', up.length > 3 ? 'Up next \u00b7 ' + up.length : 'Up next');
+    if (up.length) fill($('next'), up.slice(0, 3).map(function (u) { return row(u, who(u.credit)); }));
+    else fill($('next'), [make('div', 'empty', EMPTY[d.empty] || EMPTY.none)]);
+  }
+
+  var lastPlayed = null;
+  function showPlayed(d) {
+    var p = d.tracks || [];
+    var sig = p.slice(0, 8).map(function (x) { return x.played_at + x.title; }).join('|');
+    if (sig === lastPlayed) return;
+    lastPlayed = sig;
+    setText('played-label', p.length ? 'Recently played \u00b7 ' + p.length : 'Recently played');
+    fill($('played'), p.slice(0, 8).map(function (x) { return row(x, who(x.credit)); }));
+  }
+
+  var handlers = { status: showStatus, 'now-playing': showNowPlaying, 'up-next': showUpNext, played: showPlayed };
+  function pollOnce() {
+    Object.keys(handlers).forEach(function (view) {
+      fetch(hub + '/embed/' + view + '.json').then(function (r) { return r.json(); })
+        .then(handlers[view]).catch(function () { setText('state', "Can't reach Party Mode at " + hub); });
+    });
+  }
+  function startPolling() { if (!poller) { pollOnce(); poller = setInterval(pollOnce, 5000); } }
+  function stopPolling() { clearInterval(poller); poller = null; }
+  function follow() {
+    source = new EventSource(hub + '/embed/events');
+    Object.keys(handlers).forEach(function (ev) {
+      source.addEventListener(ev, function (e) { handlers[ev](JSON.parse(e.data)); });
+    });
+    source.onopen = function () { setText('state', ''); stopPolling(); };
+    source.onerror = function () { setText('state', 'Reconnecting to ' + hub + '\u2026'); startPolling(); };
+  }
+  function origin(a) { try { return a ? new URL(a).origin : ''; } catch (e) { return null; } }
+  function start(h, r) {
+    hub = origin(h); roon = origin(r);
+    if (!hub || roon === null) { setText('state', 'Not an address'); $('setup').hidden = false; return; }
+    $('setup').hidden = true;
+    showFrame();
+    follow();
+  }
+  $('setup').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var url = new URL(location.href);
+    url.searchParams.set('hub', $('hub').value.trim());
+    if ($('roon').value.trim()) url.searchParams.set('roon', $('roon').value.trim());
+    history.replaceState(null, '', url);
+    start($('hub').value.trim(), $('roon').value.trim());
+  });
+  var q = new URLSearchParams(location.search);
+  var h = q.get('hub') || HUB, r = q.get('roon') || ROON;
+  $('hub').value = h; $('roon').value = r;
+  if (h) start(h, r); else $('setup').hidden = false;
+})();
+</script>
+</body>
+</html>

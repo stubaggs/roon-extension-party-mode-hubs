@@ -34,6 +34,8 @@ points.
 | [`example-hub.html`](example-hub.html) | **Every option, plainly.** Each `/embed/` address and field in a section of its own, with comments: the live stream and its fallback, the status, both codes and links, what's playing (all three cover sizes and the moving position), Up next with the reason it's empty, Played with skips, and Roon Display (framed from your Roon Core's address). Not for a TV: a page to read and copy from |
 | [`simple-hub.html`](simple-hub.html) | **A plainer Hub.** What's playing, Up next and who asked for each track, with the code to join, in simple cards: a small page to read and change |
 | [`qr-codes.html`](qr-codes.html) | **Just the codes.** The code to join, and the playlist's once the party ends, each with its link: for a printed sign or a second screen |
+| [`christmas-hub.html`](christmas-hub.html) | **A Christmas Hub for a mixed crowd.** Filipino, Australian and American Christmas on one TV screen (a parol, the Southern Cross, string lights and snow): what's playing with who asked, Up next as cover tiles, and a long Played history with who asked and when. No join code, for a party where everyone has joined: show `qr-codes.html` beside it for latecomers |
+| [`christmas-lyrics-hub.html`](christmas-lyrics-hub.html) | **The Christmas Hub, simpler, with lyrics.** Roon's own Now Playing display, lyrics and all, as the main feature, with who asked above it; Up next and Played small beside it; just lights, three greetings and a parol. No join code. Needs the Roon Core's address too |
 
 ## Using one
 
